@@ -58,8 +58,8 @@ QA-артефакты из реального IoT-проекта **OrangeBrew** 
 | Тестовые файлы | 24 (Vitest), запуск в CI при каждом push |
 | Точки аудита | 26 действий в audit_log |
 | Дашборды мониторинга | 8 (Betterstack) |
-| REST API endpoints | 50+ |
-| SQL-задачи в тренажере | 43 (SELECT, JOIN, DML, Window) |
+| REST API endpoints | 50+ (документировано в Swagger UI) |
+| SQL-задачи в тренажёре | 43 (SELECT, JOIN, DML, Window) |
 
 ---
 
@@ -140,6 +140,59 @@ SQL-запросы для аналитики, валидации данных и
 - json_valid(), json_extract(), json_array_length() — работа с JSON-полями в SQLite
 - strftime() — работа с датами
 - Subqueries — вложенные запросы
+
+---
+
+### 5. [Swagger / OpenAPI](swagger/) — документация API
+
+Интерактивная документация 50+ эндпоинтов через Swagger UI (`/api-docs`).
+
+- Группировка по разделам: auth, recipes, sessions, devices, admin, sql-trainer
+- Схемы запросов/ответов для всех статус-кодов (200, 201, 400, 401, 403, 404, 429)
+- Выполнение запросов прямо из браузера после авторизации Bearer-токеном
+- Генерация из JSDoc-аннотаций — документация всегда актуальна
+
+---
+
+### 6. [Логирование и мониторинг](logging/) — Pino + Betterstack
+
+Система структурированного логирования и наблюдаемости production-окружения.
+
+- **Pino** — JSON-логи с child loggers по модулям (`auth`, `recipes`, `websocket`, `pid`)
+- **Vector** — агент на VPS, батчевая отправка в Betterstack
+- **Betterstack (ClickHouse)** — 8 дашбордов: HTTP overview, Auth/Security, WebSocket, PID, Errors, DB, Audit
+- **Audit log** — 26 типов действий пользователей в отдельной таблице SQLite
+- Логи помогли обнаружить BUG-001 (race condition), BUG-002 (двойная нагрузка), BUG-006 (обрывы WS)
+
+---
+
+### 7. [SQL Trainer](sql-trainer/) — тренажёр SQL-запросов
+
+Встроенная интерактивная среда для практики SQL.
+
+- 43 задачи: SELECT, JOIN, агрегация, DML, Window Functions
+- Каждое выполнение — изолированный **in-memory SQLite** (`:memory:`), production-данные недоступны
+- Редактор **CodeMirror** с подсветкой синтаксиса и автодополнением
+- Блокировка опасных DML для read-only задач
+- Связанный баг: [BUG-005](bug-reports/BUG-005-docker-volume-overwrites-data.md) — Docker volume затирал seed-файлы
+
+---
+
+### 8. [Unit & Integration Tests](unit-tests/) — Vitest
+
+Автоматические тесты, запускаемые в CI при каждом push.
+
+| Модуль | Тип | Что проверяется |
+|--------|-----|----------------|
+| PID-регулятор | Unit | Расчёт управляющего сигнала, ограничения [0, 100]% |
+| ProcessManager | Unit | Все переходы конечного автомата, невалидные переходы |
+| Валидация рецептов | Unit | Обязательные поля, граничные значения |
+| Аутентификация | Integration | JWT, бан, истёкший токен, неверная подпись |
+| Изоляция данных | Integration | Multi-tenant: Alice не видит данные Bob |
+| Rate limiting | Integration | 20 req → OK, 21-й → 429 с `Retry-After` |
+| Devices / WS | Integration | Handshake с API-ключом, отзыв ключа |
+
+24 тестовых файла. Среднее время прогона — ~25 секунд.
 
 ---
 
